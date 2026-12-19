@@ -1,6 +1,11 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from pydantic import BaseModel
 from fastapi import HTTPException
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.features.zones.router import router as zones_router
 
 class ParcelCreate(BaseModel):
     description: str
@@ -14,6 +19,7 @@ app = FastAPI(
     description="API for managing parcel deliveries in Morocco",
     version="1.0.0"
 )
+app.include_router(zones_router)
 
 @app.post("/health", status_code=201)
 def create_parcel(parcel: ParcelCreate):
@@ -31,8 +37,9 @@ def root():
 
 
 @app.get("/health")
-def health_check():
-    return {"status": "ok"}
+def health_check(db: Session = Depends(get_db)):
+    db.execute(text("SELECT 1"))
+    return {"status": "ok", "database": "connected"}
 
 @app.get("/parcels")
 def get_parcels():

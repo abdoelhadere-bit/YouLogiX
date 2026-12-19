@@ -1,0 +1,1 @@
+"""YouLogiX application package."""
