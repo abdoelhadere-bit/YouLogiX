@@ -3,17 +3,15 @@ from decimal import Decimal
 from enum import Enum
 
 from sqlalchemy import (
-    DateTime,
     CheckConstraint,
+    DateTime,
     Enum as SqlEnum,
     ForeignKey,
-    Integer,
     Numeric,
     String,
-    Text,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
 
@@ -36,66 +34,7 @@ def enum_values(enum_type: type[Enum]) -> list[str]:
     return [item.value for item in enum_type]
 
 
-class TimestampMixin:
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
-    )
-
-
-class Sender(TimestampMixin, Base):
-    __tablename__ = "senders"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    first_name: Mapped[str] = mapped_column(String(80), nullable=False)
-    last_name: Mapped[str] = mapped_column(String(80), nullable=False)
-    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
-    phone: Mapped[str] = mapped_column(String(30), nullable=False)
-    address: Mapped[str] = mapped_column(Text, nullable=False)
-
-    parcels: Mapped[list["Parcel"]] = relationship(back_populates="sender")
-
-
-class Recipient(TimestampMixin, Base):
-    __tablename__ = "recipients"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    first_name: Mapped[str] = mapped_column(String(80), nullable=False)
-    last_name: Mapped[str] = mapped_column(String(80), nullable=False)
-    email: Mapped[str | None] = mapped_column(String(255))
-    phone: Mapped[str] = mapped_column(String(30), nullable=False)
-    address: Mapped[str] = mapped_column(Text, nullable=False)
-
-    parcels: Mapped[list["Parcel"]] = relationship(back_populates="recipient")
-
-
-class DeliveryZone(TimestampMixin, Base):
-    __tablename__ = "delivery_zones"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
-    postal_code: Mapped[str] = mapped_column(String(16), unique=True, nullable=False)
-
-    drivers: Mapped[list["Driver"]] = relationship(back_populates="zone")
-    parcels: Mapped[list["Parcel"]] = relationship(back_populates="zone")
-
-
-class Driver(TimestampMixin, Base):
-    __tablename__ = "drivers"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    first_name: Mapped[str] = mapped_column(String(80), nullable=False)
-    last_name: Mapped[str] = mapped_column(String(80), nullable=False)
-    phone: Mapped[str] = mapped_column(String(30), nullable=False)
-    vehicle: Mapped[str] = mapped_column(String(100), nullable=False)
-    assigned_zone_id: Mapped[int] = mapped_column(
-        ForeignKey("delivery_zones.id", ondelete="RESTRICT"), nullable=False
-    )
-
-    zone: Mapped[DeliveryZone] = relationship(back_populates="drivers")
-    parcels: Mapped[list["Parcel"]] = relationship(back_populates="driver")
-
-
-class Parcel(TimestampMixin, Base):
+class Parcel(Base):
     __tablename__ = "parcels"
     __table_args__ = (CheckConstraint("weight > 0", name="ck_parcels_weight_positive"),)
 
@@ -140,6 +79,9 @@ class Parcel(TimestampMixin, Base):
         ForeignKey("drivers.id", ondelete="SET NULL")
     )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -147,16 +89,8 @@ class Parcel(TimestampMixin, Base):
         nullable=False,
     )
 
-    sender: Mapped[Sender] = relationship(back_populates="parcels")
-    recipient: Mapped[Recipient] = relationship(back_populates="parcels")
-    zone: Mapped[DeliveryZone] = relationship(back_populates="parcels")
-    driver: Mapped[Driver | None] = relationship(back_populates="parcels")
-    status_history: Mapped[list["ParcelStatusHistory"]] = relationship(
-        back_populates="parcel"
-    )
 
-
-class ParcelStatusHistory(TimestampMixin, Base):
+class ParcelStatusHistory(Base):
     __tablename__ = "parcel_status_history"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -185,6 +119,6 @@ class ParcelStatusHistory(TimestampMixin, Base):
     driver_id: Mapped[int | None] = mapped_column(
         ForeignKey("drivers.id", ondelete="SET NULL")
     )
-
-    parcel: Mapped[Parcel] = relationship(back_populates="status_history")
-    driver: Mapped[Driver | None] = relationship()
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

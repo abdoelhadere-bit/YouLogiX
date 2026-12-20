@@ -1,76 +1,47 @@
+import logging
+
 from fastapi import Depends, FastAPI
-from pydantic import BaseModel
-from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.errors import add_error_handlers
+from app.features.drivers.router import router as drivers_router
+from app.features.parcels.router import router as parcels_router
+from app.features.recipients.router import router as recipients_router
+from app.features.senders.router import router as senders_router
+from app.features.support.router import router as support_router
 from app.features.zones.router import router as zones_router
 
-class ParcelCreate(BaseModel):
-    description: str
-    weight: float
-
-parcels = []
-
+logging.basicConfig(level=logging.INFO)
 
 app = FastAPI(
-    title="YouExpress API",
-    description="API for managing parcel deliveries in Morocco",
-    version="1.0.0"
+    title="YouLogiX API",
+    description="A beginner-friendly API for managing parcel deliveries.",
+    version="1.0.0",
 )
-app.include_router(zones_router)
 
-@app.post("/health", status_code=201)
-def create_parcel(parcel: ParcelCreate):
-    
-    newParcel = parcel.model_dump()
-    newParcel['id'] = len(parcels) + 1
-    
-    parcels.append(newParcel)
-    return newParcel
+# Each router contains the endpoints for one part of the logistics system.
+for router in (
+    zones_router,
+    senders_router,
+    recipients_router,
+    drivers_router,
+    parcels_router,
+    support_router,
+):
+    app.include_router(router)
+
+add_error_handlers(app)
 
 
 @app.get("/")
-def root():
-    return {"message": "Welcome to YouExpress API"}
+def root() -> dict[str, str]:
+    return {"message": "Welcome to YouLogiX API", "docs": "/docs"}
 
 
-@app.get("/health")
-def health_check(db: Session = Depends(get_db)):
+@app.get("/health", tags=["health"])
+def health_check(db: Session = Depends(get_db)) -> dict[str, str]:
+    # A small query confirms that the API can reach PostgreSQL.
     db.execute(text("SELECT 1"))
     return {"status": "ok", "database": "connected"}
-
-@app.get("/parcels")
-def get_parcels():
-    return parcels
-
-@app.get("/parcels/{parcel_id}")
-def get_parcel(parcel_id: int):
-
-    for parcel in  parcels:
-        if parcel['id'] == parcel_id: 
-            return parcel
-    
-    raise HTTPException(status_code=404, detail="Parcel not found")
-
-
-@app.put("/parcels/{parcel_id}")
-def update_parcel(parcel_id: int, update_parcel: ParcelCreate):
-
-    for parcel in parcels:
-        if parcel['id'] == parcel_id:
-            parcel.update(update_parcel.model_dump())
-            return parcel
-
-    raise HTTPException(status_code=404, detail='Percel not found')
-
-
-@app.delete("/parcels/{parcel_id}")
-def delete_parcel(parcel_id: int):
-    for parcel in parcels:
-        if parcel['id'] == parcel_id:
-            parcels.remove(parcel)
-            return {"status":"Parcel deleted successfully"}
-    
-    raise HTTPException(status_code=404, detail='Percel not found')

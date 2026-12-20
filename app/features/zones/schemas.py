@@ -19,6 +19,11 @@ class ZoneCreate(BaseModel):
     postal_code: PostalCode
 
 
+class ZoneUpdate(BaseModel):
+    name: ZoneName
+    postal_code: PostalCode
+
+
 class ZoneRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -26,3 +31,10 @@ class ZoneRead(BaseModel):
     name: str
     postal_code: str
     created_at: datetime
+
+
+class ZonePage(BaseModel):
+    items: list[ZoneRead]
+    total: int
+    page: int
+    page_size: int

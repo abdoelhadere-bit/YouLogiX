@@ -4,7 +4,14 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from app.core.config import settings
-from app.models import Base  # noqa: F401 - imports register all model tables
+from app.models import Base
+
+# Importing each model registers its table with Base.metadata for Alembic.
+from app.features.drivers.model import Driver  # noqa: F401
+from app.features.parcels.model import Parcel, ParcelStatusHistory  # noqa: F401
+from app.features.recipients.model import Recipient  # noqa: F401
+from app.features.senders.model import Sender  # noqa: F401
+from app.features.zones.model import DeliveryZone  # noqa: F401
 
 
 config = context.config

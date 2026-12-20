@@ -1,5 +1,5 @@
 from app.features.zones.schemas import ZoneRead
-from app.models.entities import DeliveryZone
+from app.features.zones.model import DeliveryZone
 
 
 def to_zone_read(zone: DeliveryZone) -> ZoneRead:

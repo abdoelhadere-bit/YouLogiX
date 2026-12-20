@@ -12,6 +12,9 @@ class Settings(BaseSettings):
         "postgresql+psycopg://youlogix:change-me-for-local-development"
         "@localhost:5432/youlogix"
     )
+    chatbot_api_url: str = "http://127.0.0.1:8002/v1/chat/completions"
+    chatbot_model: str = "support-client"
+    chatbot_timeout_seconds: float = 60.0
 
 
 settings = Settings()
