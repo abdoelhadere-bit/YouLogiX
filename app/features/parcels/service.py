@@ -2,8 +2,9 @@ import logging
 
 from sqlalchemy.orm import Session
 
-from app.core.errors import ConflictError, NotFoundError
-from app.features.drivers.repository import get_driver
+from app.core.errors import ConflictError, NotFoundError, PermissionDeniedError
+from app.features.auth.model import Role, User
+from app.features.drivers.repository import get_driver, get_driver_by_user_id
 from app.features.parcels import mapper, repository
 from app.features.parcels.model import ParcelStatus
 from app.features.parcels.schemas import (
@@ -12,12 +13,14 @@ from app.features.parcels.schemas import (
     ParcelHistoryPage,
     ParcelPage,
     ParcelRead,
+    PublicParcelStatus,
     ParcelStatusUpdate,
     ParcelUpdate,
 )
 from app.features.recipients.repository import get_recipient
-from app.features.senders.repository import get_sender
+from app.features.senders.repository import get_sender, get_sender_by_user_id
 from app.features.zones.repository import get_zone
+
 
 
 logger = logging.getLogger(__name__)
@@ -49,6 +52,7 @@ def check_related_records(
 def list_parcels(
     db: Session,
     *,
+    current_user: User,
     page: int,
     page_size: int,
     sort_by: str,
@@ -61,6 +65,19 @@ def list_parcels(
     recipient_id: int | None,
     driver_id: int | None,
 ) -> ParcelPage:
+    if current_user.role == Role.CLIENT_EXPEDITEUR:
+        sender = get_sender_by_user_id(db, current_user.id)
+        if sender is None:
+            raise PermissionDeniedError("Sender profile not found.")
+        sender_id = sender.id
+        driver_id = None
+
+    elif current_user.role == Role.LIVREUR:
+        driver = get_driver_by_user_id(db, current_user.id)
+        if driver is None:
+            raise PermissionDeniedError("Driver profile not found.")
+        driver_id = driver.id
+        sender_id = None
     parcels, total = repository.list_parcels(
         db,
         page=page,
@@ -83,14 +100,33 @@ def list_parcels(
     )
 
 
-def get_parcel(db: Session, parcel_id: int) -> ParcelRead:
+def get_parcel(db: Session, parcel_id: int, current_user: User) -> ParcelRead:
     parcel = repository.get_parcel(db, parcel_id)
     if parcel is None:
         raise NotFoundError("Parcel not found.")
+
+    if current_user.role == Role.CLIENT_EXPEDITEUR:
+        sender = get_sender_by_user_id(db, current_user.id)
+        if sender is None or parcel.sender_id != sender.id:
+            raise PermissionDeniedError("You cannot access this parcel.")
+
+    elif current_user.role == Role.LIVREUR:
+        driver = get_driver_by_user_id(db, current_user.id)
+        if driver is None or parcel.driver_id != driver.id:
+            raise PermissionDeniedError("You cannot access this parcel.")
+
     return mapper.to_parcel_read(parcel)
 
 
-def create_parcel(db: Session, data: ParcelCreate) -> ParcelRead:
+def create_parcel(
+    db: Session, data: ParcelCreate, current_user: User
+) -> ParcelRead:
+    if current_user.role == Role.CLIENT_EXPEDITEUR:
+        sender = get_sender_by_user_id(db, current_user.id)
+        if sender is None:
+            raise PermissionDeniedError("Sender profile not found.")
+        data = data.model_copy(update={"sender_id": sender.id})
+
     check_related_records(
         db,
         sender_id=data.sender_id,
@@ -118,13 +154,23 @@ def update_parcel(db: Session, parcel_id: int, data: ParcelUpdate) -> ParcelRead
 
 
 def change_status(
-    db: Session, parcel_id: int, data: ParcelStatusUpdate
+    db: Session,
+    parcel_id: int,
+    data: ParcelStatusUpdate,
+    current_user: User,
 ) -> ParcelRead:
     parcel = repository.get_parcel(db, parcel_id)
     if parcel is None:
         raise NotFoundError("Parcel not found.")
+
+    if current_user.role == Role.LIVREUR:
+        driver = get_driver_by_user_id(db, current_user.id)
+        if driver is None or parcel.driver_id != driver.id:
+            raise PermissionDeniedError("You cannot update this parcel.")
+
     if NEXT_STATUS.get(parcel.status) != data.status:
         raise ConflictError("The parcel must move to the next delivery status.")
+
     parcel = repository.update_status(db, parcel, data.status)
     logger.info("Parcel %s status changed to %s", parcel.id, parcel.status.value)
     return mapper.to_parcel_read(parcel)
@@ -155,10 +201,15 @@ def delete_parcel(db: Session, parcel_id: int) -> None:
 
 
 def get_status_history(
-    db: Session, *, parcel_id: int, page: int, page_size: int
+    db: Session,
+    *,
+    parcel_id: int,
+    page: int,
+    page_size: int,
+    current_user: User,
 ) -> ParcelHistoryPage:
-    if repository.get_parcel(db, parcel_id) is None:
-        raise NotFoundError("Parcel not found.")
+    get_parcel(db, parcel_id, current_user)
+
     history, total = repository.list_status_history(
         db, parcel_id=parcel_id, page=page, page_size=page_size
     )
@@ -167,4 +218,15 @@ def get_status_history(
         total=total,
         page=page,
         page_size=page_size,
+    )
+
+
+def get_public_status(db: Session, parcel_id: int) -> PublicParcelStatus:
+    parcel = repository.get_parcel(db, parcel_id)
+    if parcel is None:
+        raise NotFoundError("Parcel not found.")
+    return PublicParcelStatus(
+        status=parcel.status,
+        last_updated_at=parcel.updated_at,
+        destination_city=parcel.destination_city,
     )

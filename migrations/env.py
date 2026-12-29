@@ -12,6 +12,7 @@ from app.features.parcels.model import Parcel, ParcelStatusHistory  # noqa: F401
 from app.features.recipients.model import Recipient  # noqa: F401
 from app.features.senders.model import Sender  # noqa: F401
 from app.features.zones.model import DeliveryZone  # noqa: F401
+from app.features.auth.model import User  # noqa: F401
 
 
 config = context.config

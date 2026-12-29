@@ -7,8 +7,31 @@ dependencies = [
     "fastapi>=0.168.0",
     "httpx>=0.29.0",
     "psycopg[binary]>=3.3.10",
+    "pwdlib[argon2]>=0.4.2",
     "pydantic-settings>=2.16.4",
     "pydantic[email]>=2.14.4",
+    "pyjwt>=2.15.1",
     "sqlalchemy>=2.1.10",
     "uvicorn[standard]>=0.57.0",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+]
+
+[tool.coverage.run]
+source = [
+    "app.features.auth.service",
+    "app.features.drivers.service",
+    "app.features.parcels.service",
+    "app.features.recipients.service",
+    "app.features.senders.service",
+    "app.features.support.service",
+    "app.features.zones.service",
+]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true

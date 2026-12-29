@@ -4,9 +4,9 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError
 from app.features.drivers import mapper, repository
-from app.features.drivers.schemas import DriverInput, DriverPage, DriverRead
+from app.features.auth.security import hash_password
+from app.features.drivers.schemas import DriverCreate, DriverInput, DriverPage, DriverRead
 from app.features.zones.repository import get_zone
-
 
 logger = logging.getLogger(__name__)
 
@@ -43,10 +43,16 @@ def get_driver(db: Session, driver_id: int) -> DriverRead:
     return mapper.to_driver_read(driver)
 
 
-def create_driver(db: Session, data: DriverInput) -> DriverRead:
+def create_driver(db: Session, data: DriverCreate) -> DriverRead:
     if get_zone(db, data.assigned_zone_id) is None:
         raise NotFoundError("Delivery zone not found.")
-    driver = repository.create_driver(db, data.model_dump())
+    profile_data = data.model_dump(exclude={"email", "password"})
+    driver = repository.create_driver_account(
+        db,
+        profile_data=profile_data,
+        email=str(data.email),
+        password_hash=hash_password(data.password),
+    )
     logger.info("Created driver %s", driver.id)
     return mapper.to_driver_read(driver)
 

@@ -16,6 +16,14 @@ YouLogiX is a small logistics API built with FastAPI and PostgreSQL. The code is
 
 The API container applies Alembic migrations before it starts. PostgreSQL data is kept in the `postgres_data` Docker volume.
 
+After the API and database are running, create the first manager account from the project folder:
+
+```bash
+uv run python -m app.features.auth.create_manager
+```
+
+The command asks for the email and password interactively. It does not print or store the plain password.
+
 ## Main features
 
 - **Zones:** create and manage delivery areas.
@@ -53,3 +61,42 @@ Every feature folder uses the same simple pattern:
 - `mapper.py` turns database objects into API responses.
 
 Shared database settings and error responses live in `app/core/`. Alembic configuration and revision files live in `alembic.ini` and `migrations/`.
+
+## Authentification et permissions
+
+- `POST /auth/register` crée un compte client expéditeur. Le rôle est fixé par le serveur.
+- `POST /auth/login` renvoie un access token JWT. `GET /auth/me` renvoie le compte connecté.
+- Le gestionnaire peut gérer les zones, personnes, livreurs et colis. La création d'un livreur crée aussi son compte de connexion.
+- Un expéditeur ne voit et ne crée que ses colis. Un livreur voit ses colis assignés et peut en faire avancer le statut.
+- Le suivi public `GET /public/colis/{id}/statut` renvoie uniquement le statut, la date de dernière mise à jour et la ville de destination.
+- `POST /support/chat` est accessible sans compte.
+
+## Tests
+
+Lancer les tests unitaires et les tests d'intégration configurés :
+
+```bash
+uv run python -m pytest -q
+```
+
+Mesurer la couverture des services et générer les rapports terminal et HTML :
+
+```bash
+uv run python -m pytest --cov --cov-report=term-missing --cov-report=html:reports/coverage
+```
+
+La commande échoue si la couverture totale des services est sous 80 %. Le rapport HTML se trouve dans `reports/coverage/index.html`.
+
+Les tests d'intégration utilisent une base PostgreSQL séparée dont le nom doit se terminer par `_test`. Pour démarrer la base de test :
+
+```bash
+sudo docker compose --profile testing up -d test-db
+```
+
+Les tests utilisent automatiquement `youlogix_test` sur le port `5433`, avec les identifiants de `DATABASE_URL`. Tu peux définir `TEST_DATABASE_URL` dans `.env` pour remplacer cette adresse. Lance les intégrations :
+
+```bash
+uv run python -m pytest tests/integration -q
+```
+
+Ne configure `TEST_DATABASE_URL` qu'avec la base de test : les tests recréent ses tables avant chaque scénario.

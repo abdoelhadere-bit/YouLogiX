@@ -73,6 +73,12 @@ class ParcelHistoryPage(BaseModel):
     page_size: int
 
 
+class PublicParcelStatus(BaseModel):
+    status: ParcelStatus
+    last_updated_at: datetime
+    destination_city: str
+
+
 ParcelSortField = Literal[
     "created_at", "weight", "status", "priority", "destination_city"
 ]

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
 
 class DriverInput(BaseModel):
@@ -9,6 +9,11 @@ class DriverInput(BaseModel):
     phone: str = Field(min_length=5, max_length=30)
     vehicle: str = Field(min_length=1, max_length=100)
     assigned_zone_id: int = Field(gt=0)
+
+
+class DriverCreate(DriverInput):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
 
 
 class DriverRead(BaseModel):

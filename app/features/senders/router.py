@@ -4,11 +4,17 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.features.auth.dependencies import require_roles
+from app.features.auth.model import Role
 from app.features.senders import service
 from app.features.senders.schemas import SenderInput, SenderPage, SenderRead
 
 
-router = APIRouter(prefix="/senders", tags=["senders"])
+router = APIRouter(
+    prefix="/senders",
+    tags=["senders"],
+    dependencies=[Depends(require_roles(Role.GESTIONNAIRE))],
+)
 
 
 @router.get("", response_model=SenderPage)

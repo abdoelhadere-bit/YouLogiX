@@ -14,3 +14,5 @@ __pycache__/
 # Testing
 .pytest_cache/
 .coverage
+htmlcov/
+reports/coverage/

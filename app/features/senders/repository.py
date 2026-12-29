@@ -65,3 +65,7 @@ def delete_sender(db: Session, sender: Sender) -> None:
     except IntegrityError as error:
         db.rollback()
         raise ConflictError("This sender is still linked to a parcel.") from error
+
+def get_sender_by_user_id(db: Session, user_id: int) -> Sender | None:
+    statement = select(Sender).where(Sender.user_id == user_id)
+    return db.scalar(statement)

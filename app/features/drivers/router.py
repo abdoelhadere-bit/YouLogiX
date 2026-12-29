@@ -4,11 +4,17 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.features.auth.dependencies import require_roles
+from app.features.auth.model import Role
 from app.features.drivers import service
-from app.features.drivers.schemas import DriverInput, DriverPage, DriverRead
+from app.features.drivers.schemas import DriverCreate, DriverInput, DriverPage, DriverRead
 
 
-router = APIRouter(prefix="/drivers", tags=["drivers"])
+router = APIRouter(
+    prefix="/drivers",
+    tags=["drivers"],
+    dependencies=[Depends(require_roles(Role.GESTIONNAIRE))],
+)
 
 
 @router.get("", response_model=DriverPage)
@@ -36,7 +42,7 @@ def get_driver(driver_id: int, db: Session = Depends(get_db)) -> DriverRead:
 
 
 @router.post("", response_model=DriverRead, status_code=status.HTTP_201_CREATED)
-def create_driver(data: DriverInput, db: Session = Depends(get_db)) -> DriverRead:
+def create_driver(data: DriverCreate, db: Session = Depends(get_db)) -> DriverRead:
     return service.create_driver(db, data)
 
 

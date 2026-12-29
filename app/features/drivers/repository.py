@@ -3,6 +3,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError
+from app.features.auth.model import Role, User
 from app.features.drivers.model import Driver
 
 
@@ -51,6 +52,32 @@ def create_driver(db: Session, data: dict) -> Driver:
     return driver
 
 
+def create_driver_account(
+    db: Session,
+    *,
+    profile_data: dict,
+    email: str,
+    password_hash: str,
+) -> Driver:
+    user = User(
+        email=email,
+        password_hash=password_hash,
+        role=Role.LIVREUR,
+        is_active=True,
+    )
+    try:
+        db.add(user)
+        db.flush()
+        driver = Driver(**profile_data, user_id=user.id)
+        db.add(driver)
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        raise ConflictError("This email address is already registered.") from error
+    db.refresh(driver)
+    return driver
+
+
 def update_driver(db: Session, driver: Driver, data: dict) -> Driver:
     for field, value in data.items():
         setattr(driver, field, value)
@@ -66,3 +93,7 @@ def update_driver(db: Session, driver: Driver, data: dict) -> Driver:
 def delete_driver(db: Session, driver: Driver) -> None:
     db.delete(driver)
     db.commit()
+
+def get_driver_by_user_id(db: Session, user_id: int) -> Driver | None:
+    statement = select(Driver).where(Driver.user_id == user_id)
+    return db.scalar(statement)

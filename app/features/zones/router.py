@@ -7,8 +7,10 @@ from app.core.database import get_db
 from app.features.zones import service
 from app.features.zones.schemas import ZoneCreate, ZonePage, ZoneRead, ZoneUpdate
 
+from app.features.auth.model import Role
+from app.features.auth.dependencies import require_roles
 
-router = APIRouter(prefix="/zones", tags=["zones"])
+router = APIRouter(prefix="/zones", tags=["zones"], dependencies=[Depends(require_roles(Role.GESTIONNAIRE))],)
 
 
 @router.get("", response_model=ZonePage)
